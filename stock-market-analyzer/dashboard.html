@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Stock Market Data Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream:    #FAF8F3;
+    --paper:    #F4F1EA;
+    --sand:     #E8E3D8;
+    --warm-gray:#C5BDB0;
+    --ink:      #1C1A17;
+    --ink-2:    #3D3A34;
+    --ink-3:    #6B6560;
+    --accent:   #2D6A4F;     /* forest green */
+    --accent-2: #D4A017;     /* amber */
+    --red:      #C0392B;
+    --blue:     #2C5F8A;
+    --border:   #DDD8CF;
+    --shadow:   0 2px 12px rgba(28,26,23,0.07);
+    --shadow-lg:0 8px 40px rgba(28,26,23,0.12);
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ──────────────────────────────── */
+  header {
+    background: var(--ink);
+    color: var(--cream);
+    padding: 0 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.3);
+  }
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); display: inline-block; }
+  .header-right { display: flex; align-items: center; gap: 1rem; }
+  .api-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    padding: 3px 10px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px;
+    color: var(--cream);
+    opacity: 0.7;
+  }
+
+  /* ── Layout ──────────────────────────────── */
+  .container { max-width: 1320px; margin: 0 auto; padding: 2rem 2.5rem 4rem; }
+
+  /* ── Search Bar ──────────────────────────── */
+  .search-bar {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem 1.75rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    box-shadow: var(--shadow);
+    flex-wrap: wrap;
+  }
+  .search-label {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.05rem;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .ticker-input {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 500;
+    border: 1.5px solid var(--sand);
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    color: var(--ink);
+    background: var(--cream);
+    width: 130px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .ticker-input:focus { border-color: var(--accent); }
+
+  .btn {
+    padding: 0.55rem 1.2rem;
+    border-radius: 8px;
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s;
+    white-space: nowrap;
+  }
+  .btn-primary   { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #235c42; transform: translateY(-1px); }
+  .btn-amber     { background: var(--accent-2); color: var(--ink); }
+  .btn-amber:hover { background: #b88a10; transform: translateY(-1px); }
+  .btn-ghost {
+    background: transparent;
+    border: 1.5px solid var(--border);
+    color: var(--ink-2);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+  /* ── Status Bar ──────────────────────────── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    font-family: 'DM Mono', monospace;
+    min-height: 20px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warm-gray); flex-shrink: 0; }
+  .status-dot.loading { background: var(--accent-2); animation: pulse 1s infinite; }
+  .status-dot.ok  { background: var(--accent); }
+  .status-dot.err { background: var(--red); }
+
+  @keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.4 } }
+
+  /* ── KPI Cards ───────────────────────────── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .kpi-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+  @keyframes fadeUp { from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+  }
+  .kpi-card.amber::before { background: var(--accent-2); }
+  .kpi-card.red::before   { background: var(--red); }
+  .kpi-card.blue::before  { background: var(--blue); }
+
+  .kpi-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 0.4rem; }
+  .kpi-value { font-family: 'DM Serif Display', serif; font-size: 1.6rem; color: var(--ink); line-height: 1.1; }
+  .kpi-sub   { font-size: 0.75rem; color: var(--ink-3); margin-top: 0.2rem; }
+  .up   { color: var(--accent); }
+  .down { color: var(--red); }
+
+  /* ── Grid Layout ─────────────────────────── */
+  .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; margin-bottom: 1.5rem; }
+  @media(max-width:1000px){ .grid-2{ grid-template-columns:1fr; } }
+  @media(max-width:760px) { .grid-3{ grid-template-columns:1fr; } }
+
+  /* ── Cards ───────────────────────────────── */
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    box-shadow: var(--shadow);
+    animation: fadeUp 0.4s ease both;
+  }
+  .card-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1rem;
+    color: var(--ink-2);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .card-title-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--ink-3);
+  }
+
+  /* ── Chart Container ─────────────────────── */
+  .chart-wrap { position: relative; height: 260px; }
+  .chart-wrap.sm { height: 180px; }
+
+  /* ── Signal Badge ────────────────────────── */
+  .signal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 700;
+    font-size: 1rem;
+    padding: 0.35rem 1rem;
+    border-radius: 30px;
+    letter-spacing: 0.04em;
+  }
+  .signal.BUY  { background: #d4edda; color: #1a6b34; }
+  .signal.SELL { background: #fde8e6; color: #8b1a1a; }
+  .signal.HOLD { background: #fef3cd; color: #7a5700; }
+
+  /* ── Table ───────────────────────────────── */
+  .data-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+  .data-table th {
+    text-align: left;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1.5px solid var(--border);
+  }
+  .data-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--paper); font-family: 'DM Mono', monospace; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--cream); }
+
+  /* ── Watchlist ───────────────────────────── */
+  .watchlist { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+  .wl-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: var(--paper);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.06em;
+  }
+  .wl-chip:hover, .wl-chip.active { border-color: var(--accent); background: #e8f5ef; color: var(--accent); }
+
+  /* ── Backtest Result ─────────────────────── */
+  .bt-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.75rem; }
+  .bt-stat { text-align: center; padding: 0.75rem; background: var(--paper); border-radius: 10px; }
+  .bt-stat-val { font-family: 'DM Serif Display', serif; font-size: 1.3rem; }
+  .bt-stat-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin-top: 0.1rem; }
+
+  /* ── Footer ──────────────────────────────── */
+  footer {
+    text-align: center;
+    padding: 2rem;
+    color: var(--ink-3);
+    font-size: 0.75rem;
+    border-top: 1px solid var(--border);
+    margin-top: 3rem;
+  }
+
+  /* ── Skeleton ────────────────────────────── */
+  .skeleton { background: linear-gradient(90deg, var(--paper) 25%, var(--sand) 50%, var(--paper) 75%); background-size: 200%; animation: shimmer 1.4s infinite; border-radius: 6px; }
+  @keyframes shimmer { from{ background-position:200% 0; } to{ background-position:-200% 0; } }
+
+  /* ── Tabs ────────────────────────────────── */
+  .tabs { display:flex; gap:0.25rem; margin-bottom:1.25rem; }
+  .tab {
+    padding: 0.4rem 1rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    color: var(--ink-3);
+    transition: all 0.15s;
+  }
+  .tab.active { background: var(--ink); color: #fff; }
+  .tab:not(.active):hover { border-color: var(--border); color: var(--ink-2); }
+
+  /* ── Toast ───────────────────────────────── */
+  #toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--ink); color: #fff;
+    padding: 0.75rem 1.25rem; border-radius: 10px;
+    font-size: 0.82rem; font-family: 'DM Mono', monospace;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; z-index: 999;
+    max-width: 320px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-dot"></span>
+    Stock Market Data Analyzer
+  </div>
+  <div class="header-right">
+    <span class="api-badge">FastAPI + Python</span>
+    <span class="api-badge">⚠ Educational Only</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Search + Controls -->
+  <div class="search-bar">
+    <span class="search-label">Analyze</span>
+    <input class="ticker-input" id="tickerInput" type="text" value="AAPL" maxlength="8" placeholder="TICKER"/>
+    <button class="btn btn-primary" onclick="loadChart()">📊 Load Chart</button>
+    <button class="btn btn-ghost" onclick="refreshData()">🔄 Refresh Data</button>
+    <button class="btn btn-amber" onclick="runBacktest()">⚡ Backtest SMA</button>
+
+    <div style="display:flex;gap:0.5rem;margin-left:auto;flex-wrap:wrap;">
+      <div class="watchlist" id="watchlist">
+        <span class="wl-chip active" onclick="setTicker('AAPL')">AAPL</span>
+        <span class="wl-chip" onclick="setTicker('MSFT')">MSFT</span>
+        <span class="wl-chip" onclick="setTicker('GOOGL')">GOOGL</span>
+        <span class="wl-chip" onclick="setTicker('TSLA')">TSLA</span>
+        <span class="wl-chip" onclick="setTicker('AMZN')">AMZN</span>
+        <span class="wl-chip" onclick="setTicker('NVDA')">NVDA</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Enter a ticker and click "Load Chart" to begin. Make sure the Python API is running on port 8000.</span>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card skeleton" style="height:88px;"></div>
+    <div class="kpi-card skeleton amber" style="height:88px;"></div>
+    <div class="kpi-card skeleton red" style="height:88px;"></div>
+    <div class="kpi-card skeleton blue" style="height:88px;"></div>
+    <div class="kpi-card skeleton" style="height:88px;"></div>
+    <div class="kpi-card skeleton amber" style="height:88px;"></div>
+  </div>
+
+  <!-- Main Charts -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">
+        Price + Moving Averages
+        <span class="card-title-tag" id="chartRange">252 days</span>
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="setDays(60,this)">3M</div>
+        <div class="tab" onclick="setDays(126,this)">6M</div>
+        <div class="tab" onclick="setDays(252,this)">1Y</div>
+        <div class="tab" onclick="setDays(504,this)">2Y</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Signal &amp; Summary</div>
+      <div id="summaryPanel" style="display:flex;flex-direction:column;gap:1rem;align-items:flex-start;">
+        <p style="color:var(--ink-3);font-size:0.82rem;">Load a ticker to see the current signal and summary.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- RSI + MACD + Volume -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">RSI (14) <span class="card-title-tag">Momentum</span></div>
+      <div class="chart-wrap sm"><canvas id="rsiChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">MACD <span class="card-title-tag">Trend</span></div>
+      <div class="chart-wrap sm"><canvas id="macdChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Volume <span class="card-title-tag">Activity</span></div>
+      <div class="chart-wrap sm"><canvas id="volChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Backtest Result -->
+  <div class="card" id="backtestCard" style="display:none;margin-bottom:1.5rem;">
+    <div class="card-title">Backtest Result — SMA 20/50 Crossover <span class="card-title-tag" id="btTicker"></span></div>
+    <div class="bt-grid" id="btStats"></div>
+    <div style="margin-top:1rem;">
+      <div class="chart-wrap sm"><canvas id="equityChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Recent Data Table -->
+  <div class="card">
+    <div class="card-title">Recent OHLCV Data <span class="card-title-tag">Last 15 Sessions</span></div>
+    <div style="overflow-x:auto;">
+      <table class="data-table" id="ohlcvTable">
+        <thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>SMA20</th><th>SMA50</th><th>RSI14</th></tr></thead>
+        <tbody id="ohlcvBody"><tr><td colspan="9" style="color:var(--ink-3);padding:1.5rem;text-align:center;">Load a ticker to see data.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <strong>Stock Market Data Analyzer</strong> — Built with Python · FastAPI · Chart.js<br/>
+  <span style="margin-top:0.3rem;display:block;">⚠️ This project is for <strong>educational purposes only</strong> and does not constitute financial advice. Past performance does not guarantee future results.</span>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────────────
+  const API = 'http://localhost:8000';
+  let days = 252;
+  let charts = {};
+  let currentData = [];
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const ticker = () => $('tickerInput').value.trim().toUpperCase() || 'AAPL';
+
+  function setStatus(state, msg) {
+    const dot = $('statusDot');
+    dot.className = 'status-dot ' + state;
+    $('statusText').textContent = msg;
+  }
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  function setTicker(t) {
+    $('tickerInput').value = t;
+    document.querySelectorAll('.wl-chip').forEach(c => {
+      c.classList.toggle('active', c.textContent === t);
+    });
+    loadChart();
+  }
+
+  function setDays(d, el) {
+    days = d;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    $('chartRange').textContent = d + ' days';
+    if (currentData.length) renderCharts(currentData);
+  }
+
+  function fmt(n, d=2) {
+    if (n == null) return '—';
+    return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function destroyChart(id) {
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  }
+
+  // ── API Calls ────────────────────────────────────────────────────────────────
+  async function loadChart() {
+    const t = ticker();
+    setStatus('loading', `Loading ${t} data…`);
+    try {
+      const [chartRes, summaryRes] = await Promise.all([
+        fetch(`${API}/chart/${t}?days=${days}`),
+        fetch(`${API}/summary/${t}`)
+      ]);
+
+      if (!chartRes.ok) throw new Error(`Chart: ${chartRes.status} — try clicking "Refresh Data" first`);
+      const data = await chartRes.json();
+      currentData = data;
+
+      let summary = null;
+      if (summaryRes.ok) summary = await summaryRes.json();
+
+      renderKPIs(data, summary);
+      renderCharts(data);
+      renderTable(data);
+      renderSummary(summary, t);
+      setStatus('ok', `Loaded ${data.length} sessions for ${t} · ${new Date().toLocaleTimeString()}`);
+    } catch (e) {
+      setStatus('err', `Error: ${e.message}`);
+      toast('⚠ ' + e.message);
+    }
+  }
+
+  async function refreshData() {
+    const t = ticker();
+    setStatus('loading', `Fetching fresh data for ${t} from Yahoo Finance…`);
+    try {
+      const r = await fetch(`${API}/refresh/${t}`, { method: 'POST' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      toast(`✅ Refreshed ${d.rows ?? ''} rows for ${t}`);
+      await loadChart();
+    } catch (e) {
+      setStatus('err', 'Refresh failed: ' + e.message);
+      toast('⚠ Refresh failed: ' + e.message);
+    }
+  }
+
+  async function runBacktest() {
+    const t = ticker();
+    setStatus('loading', `Running SMA backtest for ${t}…`);
+    try {
+      const r = await fetch(`${API}/backtest/sma`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticker: t, fee_bps: 5 })
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const { stats } = await r.json();
+      renderBacktest(stats, t);
+      setStatus('ok', `Backtest complete for ${t}`);
+      toast('⚡ Backtest done!');
+    } catch (e) {
+      setStatus('err', 'Backtest failed: ' + e.message);
+      toast('⚠ Backtest failed: ' + e.message);
+    }
+  }
+
+  // ── Render KPIs ──────────────────────────────────────────────────────────────
+  function renderKPIs(data, summary) {
+    if (!data.length) return;
+    const last  = data[data.length - 1];
+    const prev  = data[data.length - 2] || last;
+    const first = data[0];
+
+    const change   = last.close - prev.close;
+    const changePct = ((change / prev.close) * 100).toFixed(2);
+    const totalRet  = (((last.close - first.close) / first.close) * 100).toFixed(1);
+    const closes    = data.map(d => d.close);
+    const high52    = Math.max(...closes);
+    const low52     = Math.min(...closes);
+    const upSign    = change >= 0 ? '+' : '';
+
+    $('kpiGrid').innerHTML = `
+      <div class="kpi-card" style="animation-delay:0s">
+        <div class="kpi-label">Last Close</div>
+        <div class="kpi-value">$${fmt(last.close)}</div>
+        <div class="kpi-sub ${change>=0?'up':'down'}">${upSign}${fmt(change)} (${upSign}${changePct}%)</div>
+      </div>
+      <div class="kpi-card amber" style="animation-delay:0.05s">
+        <div class="kpi-label">Period Return</div>
+        <div class="kpi-value ${totalRet>=0?'up':'down'}">${totalRet>=0?'+':''}${totalRet}%</div>
+        <div class="kpi-sub">${data.length} sessions</div>
+      </div>
+      <div class="kpi-card" style="animation-delay:0.1s">
+        <div class="kpi-label">52W High</div>
+        <div class="kpi-value">$${fmt(high52)}</div>
+        <div class="kpi-sub">Period maximum</div>
+      </div>
+      <div class="kpi-card red" style="animation-delay:0.15s">
+        <div class="kpi-label">52W Low</div>
+        <div class="kpi-value">$${fmt(low52)}</div>
+        <div class="kpi-sub">Period minimum</div>
+      </div>
+      <div class="kpi-card blue" style="animation-delay:0.2s">
+        <div class="kpi-label">SMA 20</div>
+        <div class="kpi-value">$${fmt(summary?.sma20 ?? last.sma20)}</div>
+        <div class="kpi-sub">20-day average</div>
+      </div>
+      <div class="kpi-card" style="animation-delay:0.25s">
+        <div class="kpi-label">RSI 14</div>
+        <div class="kpi-value ${summary?.rsi14 > 70 ? 'down' : summary?.rsi14 < 30 ? 'up' : ''}">${fmt(summary?.rsi14 ?? last.rsi14, 1)}</div>
+        <div class="kpi-sub">${summary?.rsi14 > 70 ? 'Overbought' : summary?.rsi14 < 30 ? 'Oversold' : 'Neutral'}</div>
+      </div>
+    `;
+  }
+
+  // ── Render Summary Panel ─────────────────────────────────────────────────────
+  function renderSummary(s, t) {
+    if (!s) { $('summaryPanel').innerHTML = '<p style="color:var(--ink-3);font-size:0.82rem;">No summary available.</p>'; return; }
+    const sig = s.signal || 'HOLD';
+    $('summaryPanel').innerHTML = `
+      <div>
+        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-3);margin-bottom:0.4rem;">Current Signal</div>
+        <div class="signal ${sig}">
+          ${sig === 'BUY' ? '▲' : sig === 'SELL' ? '▼' : '◆'} ${sig}
+        </div>
+      </div>
+      <div style="font-size:0.78rem;color:var(--ink-2);line-height:1.8;font-family:'DM Mono',monospace;">
+        <div><span style="color:var(--ink-3);">Date ·</span> ${s.date}</div>
+        <div><span style="color:var(--ink-3);">Close ·</span> $${fmt(s.close)}</div>
+        <div><span style="color:var(--ink-3);">SMA20 ·</span> $${fmt(s.sma20)}</div>
+        <div><span style="color:var(--ink-3);">SMA50 ·</span> $${fmt(s.sma50)}</div>
+        <div><span style="color:var(--ink-3);">RSI14 ·</span> ${fmt(s.rsi14, 1)}</div>
+        <div><span style="color:var(--ink-3);">BB Upper ·</span> $${fmt(s.bb_upper)}</div>
+        <div><span style="color:var(--ink-3);">BB Lower ·</span> $${fmt(s.bb_lower)}</div>
+      </div>
+      <div style="font-size:0.72rem;color:var(--ink-3);padding:0.75rem;background:var(--paper);border-radius:8px;line-height:1.6;">
+        Signal is based on <strong>SMA20 vs SMA50 crossover</strong>.<br/>
+        BUY when SMA20 &gt; SMA50, SELL when below.
+      </div>
+    `;
+  }
+
+  // ── Render Charts ────────────────────────────────────────────────────────────
+  function renderCharts(data) {
+    const slice = data.slice(-days);
+    const labels = slice.map(d => d.date);
+    const closes = slice.map(d => d.close);
+    const sma20  = slice.map(d => d.sma20);
+    const sma50  = slice.map(d => d.sma50);
+    const rsi    = slice.map(d => d.rsi14);
+    const macd   = slice.map(d => d.macd);
+    const macdS  = slice.map(d => d.macd_signal);
+    const vol    = slice.map(d => d.volume);
+
+    const baseOpts = {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, labels: { usePointStyle: true, font: { family: 'DM Sans', size: 11 }, color: '#6B6560' } } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 8, font: { family: 'DM Mono', size: 10 }, color: '#6B6560' }, grid: { color: '#EDE8E0' } },
+        y: { ticks: { font: { family: 'DM Mono', size: 10 }, color: '#6B6560' }, grid: { color: '#EDE8E0' } }
+      },
+      elements: { point: { radius: 0 }, line: { tension: 0.3 } }
+    };
+
+    // Price Chart
+    destroyChart('priceChart');
+    charts.priceChart = new Chart($('priceChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Close', data: closes, borderColor: '#1C1A17', borderWidth: 1.5, backgroundColor: 'rgba(28,26,23,0.04)', fill: true },
+          { label: 'SMA 20', data: sma20, borderColor: '#2D6A4F', borderWidth: 1.5, borderDash: [3,3] },
+          { label: 'SMA 50', data: sma50, borderColor: '#D4A017', borderWidth: 1.5, borderDash: [6,3] },
+        ]
+      },
+      options: { ...baseOpts }
+    });
+
+    // RSI Chart
+    destroyChart('rsiChart');
+    charts.rsiChart = new Chart($('rsiChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'RSI 14', data: rsi, borderColor: '#2C5F8A', borderWidth: 1.5, fill: false },
+        ]
+      },
+      options: {
+        ...baseOpts,
+        plugins: { legend: { display: false },
+          annotation: {} },
+        scales: {
+          x: baseOpts.scales.x,
+          y: { ...baseOpts.scales.y, min: 0, max: 100 }
+        }
+      }
+    });
+
+    // MACD Chart
+    destroyChart('macdChart');
+    charts.macdChart = new Chart($('macdChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'MACD', data: macd, borderColor: '#2D6A4F', borderWidth: 1.5, fill: false },
+          { label: 'Signal', data: macdS, borderColor: '#C0392B', borderWidth: 1.5, fill: false },
+        ]
+      },
+      options: { ...baseOpts }
+    });
+
+    // Volume Chart
+    destroyChart('volChart');
+    charts.volChart = new Chart($('volChart'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{ label: 'Volume', data: vol, backgroundColor: 'rgba(44,95,138,0.3)', borderColor: 'rgba(44,95,138,0.6)', borderWidth: 0.5 }]
+      },
+      options: {
+        ...baseOpts,
+        plugins: { legend: { display: false } },
+      }
+    });
+  }
+
+  // ── Render Table ─────────────────────────────────────────────────────────────
+  function renderTable(data) {
+    const last15 = data.slice(-15).reverse();
+    $('ohlcvBody').innerHTML = last15.map(d => `
+      <tr>
+        <td>${d.date}</td>
+        <td>$${fmt(d.open)}</td>
+        <td>$${fmt(d.high)}</td>
+        <td>$${fmt(d.low)}</td>
+        <td><strong>$${fmt(d.close)}</strong></td>
+        <td>${d.volume != null ? Number(d.volume).toLocaleString() : '—'}</td>
+        <td>${d.sma20 ? '$'+fmt(d.sma20) : '—'}</td>
+        <td>${d.sma50 ? '$'+fmt(d.sma50) : '—'}</td>
+        <td class="${d.rsi14>70?'down':d.rsi14<30?'up':''}">${d.rsi14 ? fmt(d.rsi14,1) : '—'}</td>
+      </tr>`).join('');
+  }
+
+  // ── Render Backtest ──────────────────────────────────────────────────────────
+  function renderBacktest(s, t) {
+    $('backtestCard').style.display = 'block';
+    $('btTicker').textContent = t;
+
+    const pnlColor = s.pnl >= 0 ? 'var(--accent)' : 'var(--red)';
+    const ddColor  = 'var(--red)';
+
+    $('btStats').innerHTML = `
+      <div class="bt-stat">
+        <div class="bt-stat-val" style="color:${pnlColor}">${s.pnl >= 0 ? '+' : ''}${(s.pnl * 100).toFixed(1)}%</div>
+        <div class="bt-stat-lbl">Total Return</div>
+      </div>
+      <div class="bt-stat">
+        <div class="bt-stat-val" style="color:${ddColor}">${(s.max_dd * 100).toFixed(1)}%</div>
+        <div class="bt-stat-lbl">Max Drawdown</div>
+      </div>
+      <div class="bt-stat">
+        <div class="bt-stat-val">${s.sharpe.toFixed(2)}</div>
+        <div class="bt-stat-lbl">Sharpe Ratio</div>
+      </div>
+      <div class="bt-stat">
+        <div class="bt-stat-val">${s.trades}</div>
+        <div class="bt-stat-lbl">Trades</div>
+      </div>
+      <div class="bt-stat">
+        <div class="bt-stat-val">${(s.win_rate * 100).toFixed(1)}%</div>
+        <div class="bt-stat-lbl">Win Rate</div>
+      </div>
+      <div class="bt-stat">
+        <div class="bt-stat-val" style="font-size:0.9rem;">5 bps</div>
+        <div class="bt-stat-lbl">Fee (per trade)</div>
+      </div>
+    `;
+
+    // Equity Curve
+    destroyChart('equityChart');
+    charts.equityChart = new Chart($('equityChart'), {
+      type: 'line',
+      data: {
+        labels: s.dates,
+        datasets: [{
+          label: 'Equity Curve',
+          data: s.curve,
+          borderColor: s.pnl >= 0 ? '#2D6A4F' : '#C0392B',
+          borderWidth: 1.5,
+          backgroundColor: s.pnl >= 0 ? 'rgba(45,106,79,0.08)' : 'rgba(192,57,43,0.08)',
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        elements: { point: { radius: 0 }, line: { tension: 0.3 } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { family: 'DM Mono', size: 10 }, color: '#6B6560' }, grid: { color: '#EDE8E0' } },
+          y: { ticks: { font: { family: 'DM Mono', size: 10 }, color: '#6B6560' }, grid: { color: '#EDE8E0' } }
+        }
+      }
+    });
+
+    $('backtestCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ── Init ─────────────────────────────────────────────────────────────────────
+  // Auto-load on start (will show error gracefully if API not running)
+  window.addEventListener('load', () => {
+    setTimeout(loadChart, 300);
+  });
+</script>
+</body>
+</html>
